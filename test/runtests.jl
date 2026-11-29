@@ -110,6 +110,7 @@ mkpath(joinpath(tmpdir,"conversion"))
 end
 
 include("General.jl")
+include("ForwardRef.jl")
 include("Conversion.jl")
 include("Cartesian.jl")
 include("Positions.jl")
@@ -126,5 +127,6 @@ include("FrequencyFilter.jl")
 include("MagneticFieldMeasurement.jl")
 include("DatasetStore.jl")
 include("Measurements.jl")
+include("NoiseEstimate.jl")
 
 @info "The unit tests are done!"

@@ -139,6 +139,16 @@
     smv3 = MPIFile(fnSMV3)
     @test typeof(smv3) <: MDFFileV2
 
+    # calibration post processing sorts the frames, so the grid is no longer meandering (#163)
+    @test calibIsMeanderingGrid(smBrukerPretendToBeMeas)
+    @test !calibIsMeanderingGrid(smv3)
+    @test calibGrid(smv3) isa RegularGridPositions
+    # the frames of the processed file are already sorted, sorting them again must not change their order
+    freqSorted = collect(vec(CartesianIndices((10, 1))))
+    loadSorted(sortFrames) = getMeasurementsFD(smv3, frequencies=freqSorted, sortFrames=sortFrames,
+                                transposed=true, tfCorrection=false, spectralLeakageCorrection=false)
+    @test loadSorted(true) == loadSorted(false)
+
     # Bruker specific test
     @test rawDataLengthConsistent(smBruker)
 
@@ -184,6 +194,19 @@
       end
       # test if relative deviation for most of the frequency components is below 0.003
       @test quantile(relativeDeviation, 0.95) < 0.003
+
+      # noise estimate works for all file types and matches the Bruker reference
+      nBruker = noiseEstimate(smBruker, tfCorrection=false)
+      n = noiseEstimate(sm, tfCorrection=false)
+      @test size(n) == (817, 3)
+      valid = nBruker .> 0
+      @test quantile(vec(abs.(n[valid] .- nBruker[valid]) ./ nBruker[valid]), 0.95) < 0.003
+      @test noiseEstimate(sm, frequencies=freq, tfCorrection=false) ≈ n[freq]
+      # with transfer function correction the efficient path for MDF files has to match getMeasurementsFD
+      nBrukerTF = noiseEstimate(smBruker, tfCorrection=true)
+      nTF = noiseEstimate(sm, tfCorrection=true)
+      validTF = isfinite.(nBrukerTF) .& (nBrukerTF .> 0)
+      @test quantile(vec(abs.(nTF[validTF] .- nBrukerTF[validTF]) ./ nBrukerTF[validTF]), 0.95) < 0.003
     end
 
     # Next test checks if the cached system matrix is the same as the one loaded
