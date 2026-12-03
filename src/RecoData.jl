@@ -1,4 +1,4 @@
-# MDF reconstruction data is loaded as TomoImages (TomoImages.jl) and stored from TomoImages or
+# MDF reconstruction data is loaded as Tomograms (Tomograms.jl) and stored from Tomograms or
 # from ImageMeta objects (ImageMetadata.jl).
 
 export converttometer, imcenter, loadRecoData, saveRecoData
@@ -35,7 +35,7 @@ function saveRecoData(filename, image::ImageMeta)
 end
 
 """
-    saveRecoData(filename, image::AbstractTomoImage)
+    saveRecoData(filename, image::AbstractTomogram)
 
 Writes the reconstruction `image` with its metadata (an [`MDFRecoMetadata`](@ref)) to the MDF file
 `filename`. The image has the dimensions (contrast, x, y, z, time) of a reconstruction, in this
@@ -55,10 +55,10 @@ Throws an `ArgumentError` for anything it cannot store: spaces that no package r
 [`register_space!`](@ref)),
 another order of the dimensions, or metadata other than an `MDFRecoMetadata`.
 """
-function saveRecoData(filename, image::AbstractTomoImage)
+function saveRecoData(filename, image::AbstractTomogram)
   g = geometry(image)
-  spacename = TomoImages.spacename(TomoImages.space(g))
-  space = TomoImages.space(g)
+  spacename = Tomograms.spacename(Tomograms.space(g))
+  space = Tomograms.space(g)
   (haskey(SPACES, spacename) || space isa UnregisteredSpace) ||
     throw(ArgumentError("the space $spacename is not registered; register it with register_space! to store it"))
   spaceparameters = spaceparams(space)
@@ -77,15 +77,15 @@ function saveRecoData(filename, image::AbstractTomoImage)
   params[:recoOrder] = "xyz"
   isempty(m.parameters) || (params[:recoParameters] = m.parameters)
 
-  time = TomoImages.dims(image)[5]
+  time = Tomograms.dims(image)[5]
   h5open(filename, "w") do file
     saveasMDF(file, params)
     # private fields (prefix _) for what the specification cannot describe yet
-    write(file, "/reconstruction/_direction", Matrix{Float64}(TomoImages.direction(g)))
+    write(file, "/reconstruction/_direction", Matrix{Float64}(Tomograms.direction(g)))
     write(file, "/reconstruction/_space", spacename)
     isempty(spaceparameters) || write(file, "/reconstruction/_spaceParams", spaceparameters)
-    TomoImages.voxelsize(g) == spacing(g) ||
-      write(file, "/reconstruction/_voxelSize", Float64.(collect(TomoImages.voxelsize(g)) ./ 1000))
+    Tomograms.voxelsize(g) == spacing(g) ||
+      write(file, "/reconstruction/_voxelSize", Float64.(collect(Tomograms.voxelsize(g)) ./ 1000))
     if time isa NumericAxis
       write(file, "/reconstruction/_time", Float64.(collect(time)))
       isnothing(time.unit) || write(file, "/reconstruction/_timeUnit", string(time.unit))
@@ -97,7 +97,7 @@ end
     loadRecoData(filename)
     loadRecoData(f::MPIFile)
 
-The reconstruction stored in an MDF file, as a `TomoImage` with the dimensions (contrast, x, y, z,
+The reconstruction stored in an MDF file, as a `Tomogram` with the dimensions (contrast, x, y, z,
 time) on a grid in mm and an [`MDFRecoMetadata`](@ref). The private fields that
 [`saveRecoData`](@ref) writes give the direction, the space (through [`space_from_name`](@ref)) and
 the time axis. Without them the grid runs along the axes of [`MPIScanner`](@ref), and the time axis
@@ -138,7 +138,7 @@ function loadRecoData(f::MDFFile)
   return recoImage(f, time, meta; space, direction, voxelsize)
 end
 
-# the reconstruction of f as a TomoImage; time is the time axis or the time between frames (s)
+# the reconstruction of f as a Tomogram; time is the time axis or the time between frames (s)
 function recoImage(f, time, meta; space=MPIScanner(), direction=nothing, voxelsize=nothing)
   rsize = Tuple(Int.(recoSize(f)))
   fov = recoFov(f)
@@ -151,7 +151,7 @@ function recoImage(f, time, meta; space=MPIScanner(), direction=nothing, voxelsi
   c = reshape(c_, size(c_, 1), rsize..., size(c_, 3))
   time isa Real && (time = NumericAxis(range(0.0, step=Float64(time), length=size(c, 5)); unit="s"))
   dims = (contrast=Base.OneTo(size(c, 1)), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time)
-  return TomoImage(c, g; dims, meta)
+  return Tomogram(c, g; dims, meta)
 end
 
 function loadRecoData(f::BrukerFile)

@@ -1,4 +1,4 @@
-# Reconstructed images as TomoImages: the space of MDF positions, grids from positions, and typed
+# Reconstructed images as Tomograms: the space of MDF positions, grids from positions, and typed
 # metadata of reconstructions.
 
 export MPIScanner, MPICalibration, UnregisteredSpace, register_space!, space_from_name, spaceparams,
@@ -8,12 +8,12 @@ export MPIScanner, MPICalibration, UnregisteredSpace, register_space!, space_fro
     MPIScanner()
 
 The coordinate space of a scanner: positions relative to the scanner center, in mm, the length unit
-of TomoImages.jl (MDF stores meters). Reconstructions that combine patches by their focus field
+of Tomograms.jl (MDF stores meters). Reconstructions that combine patches by their focus field
 positions lie in this space.
 """
 struct MPIScanner <: AbstractSpace end
 
-TomoImages.spacename(::MPIScanner) = "MPI scanner"
+Tomograms.spacename(::MPIScanner) = "MPI scanner"
 
 """
     MPICalibration(id::UUID)
@@ -29,7 +29,7 @@ struct MPICalibration <: AbstractSpace
   id::UUID
 end
 
-TomoImages.spacename(::MPICalibration) = "MPI calibration"
+Tomograms.spacename(::MPICalibration) = "MPI calibration"
 
 """
     UnregisteredSpace(name, params)
@@ -44,7 +44,7 @@ struct UnregisteredSpace <: AbstractSpace
   params::Vector{String}
 end
 
-TomoImages.spacename(s::UnregisteredSpace) = s.name
+Tomograms.spacename(s::UnregisteredSpace) = s.name
 Base.:(==)(a::UnregisteredSpace, b::UnregisteredSpace) = a.name == b.name && a.params == b.params
 Base.hash(s::UnregisteredSpace, h::UInt) = hash(s.params, hash(s.name, hash(UnregisteredSpace, h)))
 
@@ -54,7 +54,7 @@ const SPACES = Dict{String,Any}()
 """
     register_space!(name, constructor)
 
-Makes the space named `name` (its `TomoImages.spacename`) readable from files: `constructor(params)`
+Makes the space named `name` (its `Tomograms.spacename`) readable from files: `constructor(params)`
 builds the space from the vector of strings that [`spaceparams`](@ref) stored. Packages that define
 spaces register them in their `__init__`; a name stays the same once files use it. MPIFiles
 registers [`MPIScanner`](@ref) and [`MPICalibration`](@ref).
@@ -96,7 +96,7 @@ Throws an `ArgumentError` if `sf` is not the calibration of the space, if a file
 gradient (a scanner without selection field), or if the measurement has no single, finite focus
 field position.
 """
-function TomoImages.transform_between(c::MPICalibration, s::MPIScanner, sf::MPIFile, meas::MPIFile)
+function Tomograms.transform_between(c::MPICalibration, s::MPIScanner, sf::MPIFile, meas::MPIFile)
   uuid(sf) == c.id || throw(ArgumentError("the system matrix $(uuid(sf)) is not the calibration $(c.id)"))
   gsf, gmeas = acqGradient(sf), acqGradient(meas)
   for (g, which) in ((gsf, "system matrix"), (gmeas, "measurement"))
@@ -119,12 +119,12 @@ to_mm(x::Real) = 1000 * x
 """
     GridGeometry(grid::RegularGridPositions; space=MPIScanner())
 
-The grid of the positions `grid` as a `GridGeometry` of TomoImages.jl: the same voxel centers, in
+The grid of the positions `grid` as a `GridGeometry` of Tomograms.jl: the same voxel centers, in
 mm. Lengths with a unit are converted; lengths without one are taken as meters. An axis with a
 negative `sign` is a flipped direction column; an axis with one voxel and no extent keeps the
-spacing 0 (see `TomoImages.voxelsize`).
+spacing 0 (see `Tomograms.voxelsize`).
 """
-function TomoImages.GridGeometry(grid::RegularGridPositions; space=MPIScanner())
+function Tomograms.GridGeometry(grid::RegularGridPositions; space=MPIScanner())
   sp = Tuple(to_mm.(spacing(grid)))
   center = Tuple(to_mm.(grid.center))
   # integer signs: the element type follows spacing and center

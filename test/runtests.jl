@@ -3,7 +3,7 @@ using HTTP
 using HDF5
 using LinearAlgebra
 using MPIFiles
-using TomoImages
+using Tomograms
 using Statistics
 using Test
 using UUIDs
