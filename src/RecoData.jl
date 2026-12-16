@@ -40,7 +40,7 @@ end
 Writes the reconstruction `image` with its metadata (an [`MDFRecoMetadata`](@ref)) to the MDF file
 `filename`. The image has the dimensions (contrast, x, y, z, time) of a reconstruction, in this
 order, on a grid in a registered space (see [`register_space!`](@ref)), such as
-[`MPICalibration`](@ref) or [`MPIScanner`](@ref).
+[`MPICalibration`](@ref) or [`MPIScanner`](@ref). Its lengths are in meters.
 
 What the MDF specification has no field for goes into private fields of `/reconstruction` (prefix
 `_`, which the specification reserves for such additions): the direction of the grid
@@ -71,8 +71,8 @@ function saveRecoData(filename, image::AbstractTomogram)
   grid = size(g)
   params = metadataDict(m)
   params[:recoData] = reshape(Array(parent(image)), C, prod(grid), L)
-  params[:recoFov] = Float64.(collect(spacing(g) .* grid) ./ 1000)
-  params[:recoFovCenter] = Float64.(collect(fov_center(g)) ./ 1000)
+  params[:recoFov] = Float64.(collect(spacing(g) .* grid))
+  params[:recoFovCenter] = Float64.(collect(fov_center(g)))
   params[:recoSize] = collect(grid)
   params[:recoOrder] = "xyz"
   isempty(m.parameters) || (params[:recoParameters] = m.parameters)
@@ -85,7 +85,7 @@ function saveRecoData(filename, image::AbstractTomogram)
     write(file, "/reconstruction/_space", spacename)
     isempty(spaceparameters) || write(file, "/reconstruction/_spaceParams", spaceparameters)
     Tomograms.voxelsize(g) == spacing(g) ||
-      write(file, "/reconstruction/_voxelSize", Float64.(collect(Tomograms.voxelsize(g)) ./ 1000))
+      write(file, "/reconstruction/_voxelSize", Float64.(collect(Tomograms.voxelsize(g))))
     if time isa NumericAxis
       write(file, "/reconstruction/_time", Float64.(collect(time)))
       isnothing(time.unit) || write(file, "/reconstruction/_timeUnit", string(time.unit))
@@ -98,7 +98,7 @@ end
     loadRecoData(f::MPIFile)
 
 The reconstruction stored in an MDF file, as a `Tomogram` with the dimensions (contrast, x, y, z,
-time) on a grid in mm and an [`MDFRecoMetadata`](@ref). The private fields that
+time) on a grid in meters and an [`MDFRecoMetadata`](@ref). The private fields that
 [`saveRecoData`](@ref) writes give the direction, the space (through [`space_from_name`](@ref)) and
 the time axis. Without them the grid runs along the axes of [`MPIScanner`](@ref), and the time axis
 (in s) follows from the frame period of the acquisition and the number of averaged frames of the
@@ -133,7 +133,7 @@ function loadRecoData(f::MDFFile)
   space = isnothing(spacename) ? MPIScanner() : space_from_name(spacename, spaceparameters)
   direction = private("_direction")
   voxelsize = private("_voxelSize")
-  voxelsize = isnothing(voxelsize) ? nothing : Tuple(1000 .* voxelsize)
+  voxelsize = isnothing(voxelsize) ? nothing : Tuple(voxelsize)
 
   return recoImage(f, time, meta; space, direction, voxelsize)
 end
@@ -144,7 +144,7 @@ function recoImage(f, time, meta; space=MPIScanner(), direction=nothing, voxelsi
   fov = recoFov(f)
   center = recoFovCenter(f)
   center = isnothing(center) ? zeros(3) : vec(center)
-  g = GridGeometry(rsize; spacing=Tuple(1000 .* fov ./ rsize), center=Tuple(1000 .* center), direction, voxelsize,
+  g = GridGeometry(rsize; spacing=Tuple(fov ./ rsize), center=Tuple(center), direction, voxelsize,
                    space)
 
   c_::Array{Float32,3} = recoData(f)

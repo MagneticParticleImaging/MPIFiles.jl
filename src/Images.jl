@@ -7,8 +7,8 @@ export MPIScanner, MPICalibration, UnregisteredSpace, register_space!, space_fro
 """
     MPIScanner()
 
-The coordinate space of a scanner: positions relative to the scanner center, in mm, the length unit
-of Tomograms.jl (MDF stores meters). Reconstructions that combine patches by their focus field
+The coordinate space of a scanner: positions relative to the scanner center, in meters like all
+positions of an MDF file. Reconstructions that combine patches by their focus field
 positions lie in this space.
 """
 struct MPIScanner <: AbstractSpace end
@@ -19,7 +19,7 @@ Tomograms.spacename(::MPIScanner) = "MPI scanner"
     MPICalibration(id::UUID)
 
 The coordinate space of one calibration: the positions of the delta sample while the system matrix
-with the UUID `id` was measured, in mm. A reconstruction voxel stands for a column of the system
+with the UUID `id` was measured, in meters. A reconstruction voxel stands for a column of the system
 matrix, so a reconstruction with one patch lies in the space of its calibration, whatever fields
 the measurement used. Two calibrations are two spaces. `transform_between(MPICalibration(id),
 MPIScanner(), sf, meas)` relates a calibration to the scanner of a measurement where the fields
@@ -109,24 +109,24 @@ function Tomograms.transform_between(c::MPICalibration, s::MPIScanner, sf::MPIFi
   (length(pos) == 3 && all(isfinite, pos)) ||
     throw(ArgumentError("the measurement has no single, finite focus field position: $(shift)"))
   center = calibFovCenter(sf)
-  AffineTransform(Matrix(ratio * I, 3, 3), 1000 .* ratio .* (Float64.(pos) .- Float64.(center)); source=c, target=s)
+  AffineTransform(Matrix(ratio * I, 3, 3), ratio .* (Float64.(pos) .- Float64.(center)); source=c, target=s)
 end
 
-# lengths in mm: with a unit converted, without one taken as meters (the unit of MDF)
-to_mm(x::Unitful.Length) = Float64(ustrip(u"mm", x))
-to_mm(x::Real) = 1000 * x
+# lengths in meters, the unit of MDF: with a unit converted, without one taken as they are
+to_meters(x::Unitful.Length) = Float64(ustrip(u"m", x))
+to_meters(x::Real) = x
 
 """
     GridGeometry(grid::RegularGridPositions; space=MPIScanner())
 
 The grid of the positions `grid` as a `GridGeometry` of Tomograms.jl: the same voxel centers, in
-mm. Lengths with a unit are converted; lengths without one are taken as meters. An axis with a
+meters. Lengths with a unit are converted; lengths without one are taken as meters. An axis with a
 negative `sign` is a flipped direction column; an axis with one voxel and no extent keeps the
 spacing 0 (see `Tomograms.voxelsize`).
 """
 function Tomograms.GridGeometry(grid::RegularGridPositions; space=MPIScanner())
-  sp = Tuple(to_mm.(spacing(grid)))
-  center = Tuple(to_mm.(grid.center))
+  sp = Tuple(to_meters.(spacing(grid)))
+  center = Tuple(to_meters.(grid.center))
   # integer signs: the element type follows spacing and center
   GridGeometry(Tuple(grid.shape); spacing=sp, center, direction=Matrix(Diagonal(Vector(grid.sign))), space)
 end
