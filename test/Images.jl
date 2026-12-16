@@ -38,9 +38,9 @@ MPIFiles.spaceparams(s::TestBed) = [string(s.number)]
   # saving and loading a reconstruction keeps data, grid, time axis and metadata
   g = GridGeometry((4, 3, 2); spacing=(2.0, 2.0, 1.0), center=(1.0, -2.0, 0.5), space=MPIScanner())
   data = rand(Float32, 2, 4, 3, 2, 5)
-  dims = (contrast=Base.OneTo(2), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+  ax = (contrast=Base.OneTo(2), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
           time=NumericAxis(range(0.0, step=1.0, length=5); unit="s"))
-  img = Tomogram(data, g; dims, meta=m)
+  img = Tomogram(data, g; axes=ax, meta=m)
   filename = joinpath(mktempdir(), "reco.mdf")
   saveRecoData(filename, img)
   img2 = loadRecoData(filename)
@@ -50,16 +50,16 @@ MPIFiles.spaceparams(s::TestBed) = [string(s.number)]
   @test studyName(meta(img2).study) == studyName(mdf)
   @test meta(img2).parameters[:lambda] == 0.1
 
-  @test Tomograms.dims(img2).time == Tomograms.dims(img).time && Tomograms.dims(img2).time.unit == "s"
+  @test Tomograms.axis(img2, :time) == Tomograms.axis(img, :time) && Tomograms.axis(img2, :time).unit == "s"
 
   # private fields (prefix _) keep the direction and any time axis
   flipped = GridGeometry((4, 3, 2); spacing=(2.0, 2.0, 1.0), center=(1.0, -2.0, 0.5),
                          direction=[1 0 0; 0 -1 0; 0 0 1], space=MPIScanner())
-  times = (; dims..., time=NumericAxis([0.0, 0.5, 2.0, 3.0, 7.5]; unit="ms"))
-  saveRecoData(filename, Tomogram(data, flipped; dims=times, meta=m))
+  times = (; ax..., time=NumericAxis([0.0, 0.5, 2.0, 3.0, 7.5]; unit="ms"))
+  saveRecoData(filename, Tomogram(data, flipped; axes=times, meta=m))
   img3 = loadRecoData(filename)
   @test isapprox(geometry(img3), flipped) && parent(img3) == data
-  @test Tomograms.dims(img3).time == [0.0, 0.5, 2.0, 3.0, 7.5] && Tomograms.dims(img3).time.unit == "ms"
+  @test Tomograms.axis(img3, :time) == [0.0, 0.5, 2.0, 3.0, 7.5] && Tomograms.axis(img3, :time).unit == "ms"
   # the standard fields: the extent along the grid axes and the center in the scanner (m)
   h5open(filename) do file
     @test read(file, "/reconstruction/fieldOfView") ≈ [0.008, 0.006, 0.002]
@@ -73,13 +73,13 @@ MPIFiles.spaceparams(s::TestBed) = [string(s.number)]
   end
   img4 = @test_logs (:warn,) loadRecoData(filename)
   @test isapprox(geometry(img4), g) && Tomograms.space(geometry(img4)) == MPIScanner()
-  @test length(Tomograms.dims(img4).time) == 5 && Tomograms.dims(img4).time.unit == "s"
+  @test length(Tomograms.axis(img4, :time)) == 5 && Tomograms.axis(img4, :time).unit == "s"
 
   # a slice of unknown thickness (spacing 0), one of a given thickness, and overlapping slices
   for (sz, sp, vs) in (((4, 3, 1), (2.0, 2.0, 0.0), nothing), ((4, 3, 1), (2.0, 2.0, 0.0), (2.0, 2.0, 3.0)),
                        ((4, 3, 2), (2.0, 2.0, 1.0), (2.0, 2.0, 3.0)))
     s = GridGeometry(sz; spacing=sp, voxelsize=vs, center=(1.0, -2.0, 0.5), space=MPIScanner())
-    saveRecoData(filename, Tomogram(data[:, :, :, 1:sz[3], :], s; dims, meta=m))
+    saveRecoData(filename, Tomogram(data[:, :, :, 1:sz[3], :], s; axes=ax, meta=m))
     @test isapprox(geometry(loadRecoData(filename)), s) && voxelsize(geometry(loadRecoData(filename))) ≈ voxelsize(s)
     h5open(filename) do file
       # the private field only where the voxel size differs from the spacing
@@ -94,7 +94,7 @@ MPIFiles.spaceparams(s::TestBed) = [string(s.number)]
   cal = MPICalibration(UUID("febc1de0-cc88-4e68-964e-6163d2bb7a90"))
   @test Tomograms.spacename(cal) == "MPI calibration" && spaceparams(cal) == ["febc1de0-cc88-4e68-964e-6163d2bb7a90"]
   gc = GridGeometry((4, 3, 2); spacing=(2.0, 2.0, 1.0), center=(1.0, -2.0, 0.5), space=cal)
-  saveRecoData(filename, Tomogram(data, gc; dims, meta=m))
+  saveRecoData(filename, Tomogram(data, gc; axes=ax, meta=m))
   h5open(filename) do file
     @test read(file, "/reconstruction/_space") == "MPI calibration"
     @test read(file, "/reconstruction/_spaceParams") == ["febc1de0-cc88-4e68-964e-6163d2bb7a90"]
@@ -103,9 +103,9 @@ MPIFiles.spaceparams(s::TestBed) = [string(s.number)]
   @test space_from_name("MPI scanner") == MPIScanner()
   # a space of another package: refused until it is registered, then read back with its parameter
   gb = GridGeometry((4, 3, 2); space=TestBed(7))
-  @test_throws ArgumentError saveRecoData(filename, Tomogram(data, gb; dims, meta=m))
+  @test_throws ArgumentError saveRecoData(filename, Tomogram(data, gb; axes=ax, meta=m))
   register_space!("test bed", params -> TestBed(parse(Int, only(params))))
-  saveRecoData(filename, Tomogram(data, gb; dims, meta=m))
+  saveRecoData(filename, Tomogram(data, gb; axes=ax, meta=m))
   @test Tomograms.space(geometry(loadRecoData(filename))) == TestBed(7)
   # a name nobody registered loads as an UnregisteredSpace, equal for equal names and parameters
   delete!(MPIFiles.SPACES, "test bed")
@@ -127,6 +127,6 @@ MPIFiles.spaceparams(s::TestBed) = [string(s.number)]
   @test_throws ArgumentError transform_between(MPICalibration(UUID(UInt128(1))), MPIScanner(), sfdata, mdf)
 
   # what MDF cannot store is refused
-  @test_throws ArgumentError saveRecoData(filename, Tomogram(data, GridGeometry((4, 3, 2)); dims, meta=m))
-  @test_throws ArgumentError saveRecoData(filename, Tomogram(data, g; dims, meta=nothing))
+  @test_throws ArgumentError saveRecoData(filename, Tomogram(data, GridGeometry((4, 3, 2)); axes=ax, meta=m))
+  @test_throws ArgumentError saveRecoData(filename, Tomogram(data, g; axes=ax, meta=nothing))
 end

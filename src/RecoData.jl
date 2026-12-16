@@ -77,7 +77,7 @@ function saveRecoData(filename, image::AbstractTomogram)
   params[:recoOrder] = "xyz"
   isempty(m.parameters) || (params[:recoParameters] = m.parameters)
 
-  time = Tomograms.dims(image)[5]
+  time = Tomograms.axis(image, 5)
   h5open(filename, "w") do file
     saveasMDF(file, params)
     # private fields (prefix _) for what the specification cannot describe yet
@@ -150,8 +150,8 @@ function recoImage(f, time, meta; space=MPIScanner(), direction=nothing, voxelsi
   c_::Array{Float32,3} = recoData(f)
   c = reshape(c_, size(c_, 1), rsize..., size(c_, 3))
   time isa Real && (time = NumericAxis(range(0.0, step=Float64(time), length=size(c, 5)); unit="s"))
-  dims = (contrast=Base.OneTo(size(c, 1)), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time)
-  return Tomogram(c, g; dims, meta)
+  axes = (contrast=Base.OneTo(size(c, 1)), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time)
+  return Tomogram(c, g; axes, meta)
 end
 
 function loadRecoData(f::BrukerFile)
