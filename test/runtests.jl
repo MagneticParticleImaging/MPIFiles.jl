@@ -3,6 +3,7 @@ using HTTP
 using HDF5
 using LinearAlgebra
 using MPIFiles
+using Tomograms
 using Statistics
 using Test
 using UUIDs
@@ -120,6 +121,7 @@ include("Interpolation.jl")
 include("MDFv1.jl")
 include("MultiMPIFile.jl")
 include("Reco.jl")
+include("Images.jl")
 include("IMT.jl")
 include("CustomSFMeas.jl")
 include("MDFInMemory.jl")

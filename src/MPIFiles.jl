@@ -42,6 +42,12 @@ import Base: eltype, parent, parentindices, view
 import FileIO: save
 import HDF5: h5read
 import Interpolations: interpolate
+import Tomograms
+# MPIFiles adds its methods (spacing of positions) to the function of Tomograms, so that
+# both packages can be loaded together
+import Tomograms: spacing
+using Tomograms: AbstractSpace, AbstractTomogram, Tomogram, GridGeometry, GridAxis, NumericAxis, geometry, meta,
+                  fov_center, griddims, AffineTransform
 
 ### export list ###
 
@@ -314,6 +320,7 @@ include("RecoData.jl")
 include("DatasetStore/DatasetStore.jl")
 include("MixingFactors.jl")
 include("Positions/Positions.jl")
+include("Images.jl")
 include("MagneticFieldMeasurement.jl")
 
 end # module
