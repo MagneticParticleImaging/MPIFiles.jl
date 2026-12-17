@@ -1,6 +1,6 @@
 name = "MPIFiles"
 uuid = "371237a9-e6c1-5201-9adb-3d8cfa78fa9f"
-version = "0.19.3"
+version = "0.20.0"
 authors = ["Tobias Knopp <tobias@knoppweb.de>"]
 
 [deps]
@@ -97,6 +97,3 @@ Tomograms = "a558cd07-c343-4fc3-8cfc-66b31d775242"
 
 [targets]
 test = ["Aqua", "Test", "HTTP", "LazyArtifacts", "Scratch", "Dagger", "Tomograms"]
-
-[sources]
-Tomograms = {path = "../Tomograms.jl"}
